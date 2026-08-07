@@ -1,0 +1,49 @@
+{
+  "supervisor": "lia-cli",
+  "updated_at": "2026-08-07T05:10:00Z",
+  "projects": [
+    {
+      "name": "ringworld-redux",
+      "repo": "/home/sin/Projects/ringworld-redux",
+      "status": "in_progress",
+      "tasks": [
+        {"id":"rr-1","title":"Replace stub renderer with real frame rendering / asset loading","status":"pending"},
+        {"id":"rr-2","title":"Implement actual weapon hit-scan / projectile logic","status":"pending"},
+        {"id":"rr-3","title":"Add input bridge so controller/keyboard moves the player","status":"pending"},
+        {"id":"rr-4","title":"Wire mission objectives to win/lose conditions","status":"pending"},
+        {"id":"rr-5","title":"Add more map variety / streaming","status":"pending"}
+      ]
+    },
+    {
+      "name": "kingdom-hearts-zero",
+      "repo": "/home/sin/Projects/kingdom-hearts-zero",
+      "status": "in_progress",
+      "tasks": [
+        {"id":"kh0-1","title":"Finish act one town traversal and collision","status":"pending"},
+        {"id":"kh0-2","title":"Implement save/load outside stub","status":"pending"},
+        {"id":"kh0-3","title":"Port command deck to real UI rendering","status":"pending"}
+      ]
+    },
+    {
+      "name": "spacecraft-blueprint-simulator",
+      "repo": "/home/sin/Projects/spacecraft-blueprint-simulator",
+      "status": "in_progress",
+      "tasks": [
+        {"id":"sbs-1","title":"Ingest real reference data instead of hardcoded lists","status":"pending"},
+        {"id":"sbs-2","title":"Add convergence detection so GA stops early","status":"pending"},
+        {"id":"sbs-3","title":"Generate Markdown design reports for best blueprints","status":"pending"},
+        {"id":"sbs-4","title":"Push best blueprints and reports to GitHub automatically","status":"pending"}
+      ]
+    },
+    {
+      "name": "firedragon",
+      "repo": "/home/sin/Projects/firedragon",
+      "status": "in_progress",
+      "tasks": [
+        {"id":"fd-1","title":"Finish module wiring in the sidebar","status":"pending"},
+        {"id":"fd-2","title":"Build and package an actual runnable Firefox-based binary","status":"pending"},
+        {"id":"fd-3","title":"Test module install/remove flow","status":"pending"}
+      ]
+    }
+  ]
+}

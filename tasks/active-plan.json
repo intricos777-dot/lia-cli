@@ -1,6 +1,6 @@
 {
   "supervisor": "lia-cli",
-  "updated_at": "2026-08-07T05:10:00Z",
+  "updated_at": "2026-08-09T22:18:00Z",
   "projects": [
     {
       "name": "ringworld-redux",
@@ -43,6 +43,25 @@
         {"id":"fd-1","title":"Finish module wiring in the sidebar","status":"pending"},
         {"id":"fd-2","title":"Build and package an actual runnable Firefox-based binary","status":"pending"},
         {"id":"fd-3","title":"Test module install/remove flow","status":"pending"}
+      ]
+    },
+    {
+      "name": "void-supercode-local",
+      "repo": "/home/sin/.hermes/scripts/supercode",
+      "status": "in_progress",
+      "tasks": [
+        {"id":"vs-1","title":"Make the local (Void) supercode wrapper run our version so 'supercode init' works","status":"pending"},
+        {"id":"vs-2","title":"Fix lin-antimalware policy bridge authorization for supercode integrity.read","status":"pending"},
+        {"id":"vs-3","title":"Verify supercode init starts an interactive session end to end","status":"pending"}
+      ]
+    },
+    {
+      "name": "twilight-elysium",
+      "repo": "engines/twilight-elysium (in gaming repo)",
+      "status": "pending",
+      "tasks": [
+        {"id":"te-1","title":"Remove engines/twilight-elysium from the gaming repo","status":"pending"},
+        {"id":"te-2","title":"Publish twilight-elysium as its own private repository","status":"pending"}
       ]
     }
   ]

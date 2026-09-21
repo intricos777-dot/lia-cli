@@ -27,6 +27,5 @@ export function formatWalletStatus(status: CoinbaseWalletStatus): string {
     `exchange_key: ${status.exchangeKey}`,
     `sink_ready: ${status.sinkReady}`,
   ];
-  return lines.join("
-");
+  return lines.join("\n");
 }

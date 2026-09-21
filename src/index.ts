@@ -5,8 +5,10 @@ import { ConversationStore } from "./store.js";
 import { LiaEngine } from "./lia.js";
 import { createMemoryBridge } from "./memory-bridge.js";
 import { LiaSupervisor } from "./supervisor/supervisor.js";
+import { createLiaCoordinationClient, LiaCoordinationClient } from "./coordination-client.js";
 
 const supervisor = new LiaSupervisor();
+let coordinationClient: LiaCoordinationClient | null = null;
 
 async function main() {
   const args = process.argv.slice(2);
@@ -72,6 +74,67 @@ async function main() {
     supervisor.tracker_inst.start(task.id, "hermes-subagent");
     console.log(`Delegated ${task.id} in ${project}: ${title}`);
     console.log(supervisor.tracker_inst.summary());
+    return;
+  }
+
+  // Coordination commands
+  if (cmd === "coord-connect") {
+    await handleCoordConnect(args);
+    return;
+  }
+
+  if (cmd === "coord-disconnect") {
+    await handleCoordDisconnect();
+    return;
+  }
+
+  if (cmd === "coord-agents") {
+    await handleCoordAgents();
+    return;
+  }
+
+  if (cmd === "coord-session-create") {
+    await handleCoordSessionCreate(args);
+    return;
+  }
+
+  if (cmd === "coord-session-join") {
+    await handleCoordSessionJoin(args);
+    return;
+  }
+
+  if (cmd === "coord-session-leave") {
+    await handleCoordSessionLeave(args);
+    return;
+  }
+
+  if (cmd === "coord-session-list") {
+    await handleCoordSessionList(args);
+    return;
+  }
+
+  if (cmd === "coord-session-msg") {
+    await handleCoordSessionMessage(args);
+    return;
+  }
+
+  if (cmd === "coord-send") {
+    await handleCoordSend(args);
+    return;
+  }
+
+  if (cmd === "coord-broadcast") {
+    await handleCoordBroadcast(args);
+    return;
+  }
+
+  if (cmd === "coord-subscribe") {
+    await handleCoordSubscribe(args);
+    return;
+  }
+
+  if (cmd === "coord-status") {
+    await handleCoordStatus();
     return;
   }
 
@@ -374,6 +437,258 @@ async function prompt(msg: string): Promise<string> {
   const answer = await rl.question(msg);
   rl.close();
   return answer;
+}
+
+// ─── Coordination Handlers ────────────────────────────────────────
+
+async function handleCoordConnect(args: string[]): Promise<void> {
+  const serverUrl = args[1] || 'ws://localhost:4126/ws';
+  const secret = args[2] || process.env.LIA_COORD_SECRET;
+  const agentId = `lia-${process.pid}-${Date.now().toString(36)}`;
+  
+  if (!secret) {
+    console.log("Usage: lia coord-connect <serverUrl> [secret]");
+    console.log("  Or set LIA_COORD_SECRET environment variable");
+    process.exit(1);
+  }
+  
+  try {
+    coordinationClient = createLiaCoordinationClient({
+      serverUrl,
+      agentId,
+      secret,
+      capabilities: ['memory', 'chat', 'tasks', 'supervisor']
+    });
+    
+    console.log(`[coord] Connecting to ${serverUrl}...`);
+    await coordinationClient.connect();
+    console.log(`[coord] Connected as ${agentId}`);
+  } catch (e: any) {
+    console.error(`[coord] Connection failed: ${e.message}`);
+    process.exit(1);
+  }
+}
+
+async function handleCoordDisconnect(): Promise<void> {
+  if (!coordinationClient) {
+    console.log("[coord] Not connected");
+    return;
+  }
+  
+  coordinationClient.disconnect();
+  coordinationClient = null;
+  console.log("[coord] Disconnected");
+}
+
+async function handleCoordAgents(): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  try {
+    const result = await coordinationClient.listAgents();
+    console.log(`[coord] Agents (${result.agents.length}):`);
+    for (const agent of result.agents) {
+      console.log(`  ${agent.id} (${agent.type}) - ${agent.status} - caps: ${agent.capabilities.join(', ')}`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to list agents: ${e.message}`);
+  }
+}
+
+async function handleCoordSessionCreate(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const name = args[1] || `lia-session-${Date.now()}`;
+  const description = args[2] || '';
+  const visibility = (args.includes('--public') ? 'public' : args.includes('--shared') ? 'shared' : 'private') as 'private' | 'shared' | 'public';
+  
+  try {
+    const session = await coordinationClient.createSession({ name, description, visibility });
+    console.log(`[coord] Created session: ${session.id}`);
+    console.log(`  Name: ${session.name}`);
+    console.log(`  Visibility: ${session.visibility}`);
+  } catch (e: any) {
+    console.error(`[coord] Failed to create session: ${e.message}`);
+  }
+}
+
+async function handleCoordSessionJoin(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const sessionId = args[1];
+  if (!sessionId) {
+    console.log("Usage: lia coord-session-join <sessionId>");
+    return;
+  }
+  
+  try {
+    const success = await coordinationClient.joinSession(sessionId);
+    if (success) {
+      console.log(`[coord] Joined session: ${sessionId}`);
+    } else {
+      console.log(`[coord] Failed to join session: ${sessionId}`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to join session: ${e.message}`);
+  }
+}
+
+async function handleCoordSessionLeave(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const sessionId = args[1];
+  if (!sessionId) {
+    console.log("Usage: lia coord-session-leave <sessionId>");
+    return;
+  }
+  
+  try {
+    const success = await coordinationClient.leaveSession(sessionId);
+    if (success) {
+      console.log(`[coord] Left session: ${sessionId}`);
+    } else {
+      console.log(`[coord] Failed to leave session: ${sessionId}`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to leave session: ${e.message}`);
+  }
+}
+
+async function handleCoordSessionList(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const visibility = args.includes('--public') ? 'public' : args.includes('--shared') ? 'shared' : undefined;
+  const participant = args.includes('--mine') ? coordinationClient.getAgentId() : undefined;
+  
+  try {
+    const result = await coordinationClient.listSessions({ visibility, participant });
+    console.log(`[coord] Sessions (${result.sessions.length}):`);
+    for (const session of result.sessions) {
+      console.log(`  ${session.id} - ${session.name} (${session.visibility}) - ${session.participants.length} participants`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to list sessions: ${e.message}`);
+  }
+}
+
+async function handleCoordSessionMessage(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const sessionId = args[1];
+  const content = args.slice(2).join(' ');
+  if (!sessionId || !content) {
+    console.log("Usage: lia coord-session-msg <sessionId> <message>");
+    return;
+  }
+  
+  try {
+    const success = await coordinationClient.sendSessionMessage(sessionId, { text: content, from: 'lia-cli' });
+    if (success) {
+      console.log(`[coord] Message sent to session ${sessionId}`);
+    } else {
+      console.log(`[coord] Failed to send message`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to send message: ${e.message}`);
+  }
+}
+
+async function handleCoordSend(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const targetId = args[1];
+  const message = args.slice(2).join(' ');
+  if (!targetId || !message) {
+    console.log("Usage: lia coord-send <agentId> <message>");
+    return;
+  }
+  
+  try {
+    const success = await coordinationClient.sendDirectMessage(targetId, { text: message, from: 'lia-cli' });
+    if (success) {
+      console.log(`[coord] Message sent to ${targetId}`);
+    } else {
+      console.log(`[coord] Failed to send message`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to send message: ${e.message}`);
+  }
+}
+
+async function handleCoordBroadcast(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const message = args.slice(1).join(' ');
+  if (!message) {
+    console.log("Usage: lia coord-broadcast <message>");
+    return;
+  }
+  
+  try {
+    const result = await coordinationClient.broadcast({ text: message, from: 'lia-cli' });
+    console.log(`[coord] Broadcast sent to ${result.recipients} agents`);
+  } catch (e: any) {
+    console.error(`[coord] Failed to broadcast: ${e.message}`);
+  }
+}
+
+async function handleCoordSubscribe(args: string[]): Promise<void> {
+  if (!coordinationClient?.isConnected()) {
+    console.log("[coord] Not connected. Run 'lia coord-connect' first.");
+    return;
+  }
+  
+  const channel = args[1];
+  const action = args[2] || 'subscribe';
+  if (!channel) {
+    console.log("Usage: lia coord-subscribe <channel> [subscribe|unsubscribe]");
+    return;
+  }
+  
+  try {
+    if (action === 'unsubscribe') {
+      await coordinationClient.unsubscribe(channel);
+      console.log(`[coord] Unsubscribed from ${channel}`);
+    } else {
+      await coordinationClient.subscribe(channel);
+      console.log(`[coord] Subscribed to ${channel}`);
+    }
+  } catch (e: any) {
+    console.error(`[coord] Failed to ${action}: ${e.message}`);
+  }
+}
+
+async function handleCoordStatus(): Promise<void> {
+  if (!coordinationClient) {
+    console.log("[coord] Not initialized");
+    return;
+  }
+  
+  console.log(`[coord] Connected: ${coordinationClient.isConnected()}`);
+  console.log(`[coord] Agent ID: ${coordinationClient.getAgentId()}`);
 }
 
 main().catch(console.error);

@@ -56,7 +56,7 @@ export class BridgeAPI {
       throw new Error(`Failed to save skill: ${res.status} ${text}`);
     }
     const data = await res.json();
-    return data.skill as string;
+    return (data as { skill: string }).skill;
   }
 
   async listSkills(): Promise<{ name: string; exists: boolean }[]> {
@@ -64,7 +64,7 @@ export class BridgeAPI {
       const res = await fetch(`${this.base}/skills`);
       if (!res.ok) return [];
       const data = await res.json();
-      return data.skills || [];
+      return (data as { skills: any[] }).skills || [];
     } catch {
       return [];
     }

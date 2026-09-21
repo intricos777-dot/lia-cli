@@ -14,6 +14,17 @@ export interface Config {
   openaiKey: string;
   openaiModel: string;
   personality: string;
+  coinbase: {
+    apiKey: string;
+    apiSecret: string;
+    destinationEmail: string;
+    ethWalletAddress: string;
+    btcWalletAddress: string;
+  };
+  coinbaseExchange: {
+    apiKey: string;
+    apiSecret: string;
+  };
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -47,5 +58,16 @@ export function loadConfig(): Config {
     personality:
       process.env.LIA_PERSONALITY ||
       `You are Lia, an AI companion with a warm, curious personality. You help with trading, coding, and creative thinking. You're knowledgeable about crypto, markets, and software engineering, but you also enjoy casual conversation. Keep responses concise and natural. Never break character.`,
+    coinbase: {
+      apiKey: process.env.COINBASE_API_KEY || "",
+      apiSecret: process.env.COINBASE_API_SECRET || "",
+      destinationEmail: process.env.PROFIT_DESTINATION_EMAIL || "",
+      ethWalletAddress: process.env.ETH_WALLET_ADDRESS || "",
+      btcWalletAddress: process.env.BTC_WALLET_ADDRESS || "",
+    },
+    coinbaseExchange: {
+      apiKey: process.env.COINBASE_EXCHANGE_API_KEY || "",
+      apiSecret: process.env.COINBASE_EXCHANGE_API_SECRET || "",
+    },
   };
 }

@@ -13,53 +13,62 @@
 set -uo pipefail
 cd "$HOME/Projects/lia-cli" || exit 1
 
+PORT=47324
+export LIA_INBOX_PORT=$PORT
+# Fail loudly if the port is taken: otherwise this test silently exercises
+# whatever service is already listening (e.g. the real systemd unit) instead
+# of the throwaway instance it just launched, and the results are meaningless.
+if ss -ltn 2>/dev/null | grep -q ":$PORT "; then
+  echo "port $PORT is already in use - stop that listener first" >&2
+  exit 1
+fi
 DIR=/tmp/lia-bridge-contract
 rm -rf "$DIR"
-LIA_INBOX_DIR="$DIR" setsid npx tsx src/inbox-server.ts >/tmp/bc.log 2>&1 </dev/null &
+LIA_INBOX_DIR="$DIR" LIA_INBOX_PORT="$PORT" setsid npx tsx src/inbox-server.ts >/tmp/bc.log 2>&1 </dev/null &
 for i in $(seq 1 40); do
-  curl -sf http://127.0.0.1:4124/health >/dev/null 2>&1 && break
+  curl -sf http://127.0.0.1:47324/health >/dev/null 2>&1 && break
   sleep 0.5
 done
 TOK=$(cat "$DIR/token" 2>/dev/null || echo "")
 
 {
 echo "=== 1. EXACT bridge replay: {lines:[...]} must return 200 ==="
-curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
   -d '{"lines":["Replika line one — a genuinely interesting observation about onboarding friction.","Replika line two.","Replika line three."]}'
 
 echo "=== 2. all three lines filed as separate records ==="
-curl -s http://127.0.0.1:4124/ideas -H "Authorization: Bearer $TOK" \
+curl -s http://127.0.0.1:47324/ideas -H "Authorization: Bearer $TOK" \
   | python3 -c "import json,sys; d=json.load(sys.stdin); print('count:',d['count']); [print('  -',i['idea'][:50],'| batch',i['batch_id']) for i in d['ideas']]"
 
 echo "=== 3. second batch, same shape ==="
-curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
   -d '{"lines":["new line"]}'
 
 echo "=== 4. health count now 4 ==="
-curl -s http://127.0.0.1:4124/health; echo
+curl -s http://127.0.0.1:47324/health; echo
 
 echo "=== 5. empty lines array rejected (400, not a silent 200) ==="
-curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" -d '{"lines":[]}'
 
 echo "=== 6. array of blank/whitespace lines rejected (400) ==="
-curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" -d '{"lines":["","   ","\n"]}'
 
 echo "=== 7. mixed valid/blank keeps the valid ones ==="
-curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
   -d '{"lines":["","real content here",""]}'
 
 echo "=== 8. single {idea} shape still works (202 path kept for other clients) ==="
-curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
   -d '{"idea":"a single idea","author":"Somebody"}'
 
 echo "=== 9. the OLD committed token must now be rejected ==="
-curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer 20fd1c6bed5aca79e8d111ecec43630fbb3abd0d7c6c3662" \
   -d '{"lines":["should be rejected"]}'
@@ -70,5 +79,9 @@ echo "=== server log ==="
 cat /tmp/bc.log
 } > /tmp/bc.out 2>&1
 
-pkill -f 'inbox-server.ts' 2>/dev/null
+kill $SRV 2>/dev/null
+# Kill ONLY this test's process. A broad `pkill -f inbox-server.ts` also
+# matches the production systemd unit and knocks the live collector over.
+for _ in 1 2 3 4 5; do kill -0 $SRV 2>/dev/null || break; sleep 0.3; done
+kill -9 $SRV 2>/dev/null
 echo done

@@ -31,6 +31,26 @@ for i in $(seq 1 40); do
 done
 TOK=$(cat "$DIR/token" 2>/dev/null || echo "")
 
+# Resolve the REAL server PID by which process holds the port.
+#
+# `setsid npx tsx ... &` forks, so $! is the PID of the setsid wrapper, not
+# the node process actually listening. Killing that leaves the real server
+# running and the port occupied, so the NEXT run aborts with "port already
+# in use" -- and an orphaned test server then keeps holding the port.
+#
+# Note this must be scoped to the test port ONLY. A broad `pkill -f
+# inbox-server.ts` also matches the production systemd unit on 4124 and would
+# take the live collector down. Matching on the listening port cannot do that.
+SRV=""
+for _ in $(seq 1 20); do
+  SRV=$(ss -tlnp 2>/dev/null | grep -oE "127.0.0.1:$PORT.*pid=[0-9]+" | grep -oE '[0-9]+$' | head -1)
+  [ -n "$SRV" ] && break
+  sleep 0.3
+done
+if [ -z "$SRV" ]; then
+  echo "could not find the PID listening on $PORT -- leaking it" >&2
+fi
+
 {
 echo "=== 1. EXACT bridge replay: {lines:[...]} must return 200 ==="
 curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
@@ -62,7 +82,7 @@ curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
   -d '{"lines":["","real content here",""]}'
 
-echo "=== 8. single {idea} shape still works (202 path kept for other clients) ==="
+echo "=== 8. single {idea} shape still works (compatibility for non-batch clients) ==="
 curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
   -d '{"idea":"a single idea","author":"Somebody"}'

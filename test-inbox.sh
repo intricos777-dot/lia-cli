@@ -16,7 +16,11 @@ fi
 DIR=/tmp/lia-inbox-test
 rm -rf "$DIR"
 LIA_INBOX_DIR="$DIR" LIA_INBOX_PORT="$PORT" setsid npx tsx src/inbox-server.ts >/tmp/inbox.log 2>&1 </dev/null &
-SRV=$!
+SRV=$(for _ in $(seq 1 20); do
+  p=$(ss -tlnp 2>/dev/null | grep -oE "127.0.0.1:$PORT.*pid=[0-9]+" | grep -oE '[0-9]+$' | head -1)
+  [ -n "$p" ] && { echo "$p"; break; }
+  sleep 0.3
+done)
 
 for i in $(seq 1 40); do
   curl -sf http://127.0.0.1:47314/health >/dev/null 2>&1 && break
@@ -50,7 +54,7 @@ curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47314/ideas \
 echo "=== 8. malformed JSON rejected (must be 400) ==="
 curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47314/ideas \
   -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{not json'
-echo "=== 9. non-string idea coerced, not crashing (must be 202) ==="
+echo "=== 9. non-string idea coerced, not crashing (must be 200) ==="
 curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47314/ideas \
   -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{"idea":12345,"url":null}'
 echo "=== 10. oversized body rejected (must be 400) ==="

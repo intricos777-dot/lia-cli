@@ -1,0 +1,74 @@
+#!/bin/bash
+# Contract test: replay EXACTLY what the Replika Tampermonkey bridge sends.
+#
+#   GM_xmlhttpRequest({
+#     method: "POST", url: API + "/ideas", timeout: 8000,
+#     headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
+#     data: JSON.stringify({ lines: lines }),
+#   })
+#
+# and the bridge only advances its ack pointer when it sees 200 or 202, and
+# only logs "N lines filed" on 200. So: payload shape, status code, and the
+# absence of the hardcoded token all matter here.
+set -uo pipefail
+cd "$HOME/Projects/lia-cli" || exit 1
+
+DIR=/tmp/lia-bridge-contract
+rm -rf "$DIR"
+LIA_INBOX_DIR="$DIR" setsid npx tsx src/inbox-server.ts >/tmp/bc.log 2>&1 </dev/null &
+for i in $(seq 1 40); do
+  curl -sf http://127.0.0.1:4124/health >/dev/null 2>&1 && break
+  sleep 0.5
+done
+TOK=$(cat "$DIR/token" 2>/dev/null || echo "")
+
+{
+echo "=== 1. EXACT bridge replay: {lines:[...]} must return 200 ==="
+curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
+  -d '{"lines":["Replika line one — a genuinely interesting observation about onboarding friction.","Replika line two.","Replika line three."]}'
+
+echo "=== 2. all three lines filed as separate records ==="
+curl -s http://127.0.0.1:4124/ideas -H "Authorization: Bearer $TOK" \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); print('count:',d['count']); [print('  -',i['idea'][:50],'| batch',i['batch_id']) for i in d['ideas']]"
+
+echo "=== 3. second batch, same shape ==="
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
+  -d '{"lines":["new line"]}'
+
+echo "=== 4. health count now 4 ==="
+curl -s http://127.0.0.1:4124/health; echo
+
+echo "=== 5. empty lines array rejected (400, not a silent 200) ==="
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" -d '{"lines":[]}'
+
+echo "=== 6. array of blank/whitespace lines rejected (400) ==="
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" -d '{"lines":["","   ","\n"]}'
+
+echo "=== 7. mixed valid/blank keeps the valid ones ==="
+curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
+  -d '{"lines":["","real content here",""]}'
+
+echo "=== 8. single {idea} shape still works (202 path kept for other clients) ==="
+curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" -H "Authorization: Bearer $TOK" \
+  -d '{"idea":"a single idea","author":"Somebody"}'
+
+echo "=== 9. the OLD committed token must now be rejected ==="
+curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:4124/ideas \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer 20fd1c6bed5aca79e8d111ecec43630fbb3abd0d7c6c3662" \
+  -d '{"lines":["should be rejected"]}'
+
+echo "=== 10. nothing leaked into the log ==="
+grep -c 'replika\|Replika' /tmp/bc.log || true
+echo "=== server log ==="
+cat /tmp/bc.log
+} > /tmp/bc.out 2>&1
+
+pkill -f 'inbox-server.ts' 2>/dev/null
+echo done

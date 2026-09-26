@@ -9,6 +9,8 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "chat": "tsx src/index.ts",
+    "inbox": "tsx src/inbox-server.ts",
+    "test:inbox": "bash test-inbox.sh",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

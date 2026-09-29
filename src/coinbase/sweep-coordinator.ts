@@ -1,7 +1,12 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
-const CRYPTO_BOT = "/home/sin/Projects/crypto-bot";
+// Resolve from $HOME rather than hardcoding /home/sin — that account no longer
+// exists here, so every path built from it was a dead path and the sweep
+// silently returned "CLI not found".
+const CRYPTO_BOT = join(homedir(), "Projects", "crypto-bot");
 
 export interface SweepOptions {
   dryRun?: boolean;

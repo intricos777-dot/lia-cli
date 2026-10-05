@@ -64,14 +64,42 @@ export class LiaCoordinationClient {
     this.config = config;
   }
 
+  /**
+   * Exchange the agent secret for a short-lived JWT via the server's
+   * POST /api/auth/token. The WebSocket only accepts the JWT (it verifies it
+   * with jwt.verify), so a client holding a secret must mint a token first.
+   * Derive the HTTP base from the ws(s):// URL.
+   */
+  private async _fetchToken(): Promise<string> {
+    if (this.config.token) return this.config.token;
+    if (!this.config.secret) {
+      throw new Error('token or secret required for authentication');
+    }
+    const base = this.config.serverUrl.replace(/^ws/, 'http').replace(/\/ws\/?$/, '');
+    const res = await fetch(`${base}/api/auth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: this.config.agentId, secret: this.config.secret }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`auth token request failed: HTTP ${res.status} ${text.slice(0, 120)}`);
+    }
+    const data: any = await res.json();
+    if (!data?.token) throw new Error('auth token response contained no token');
+    this.token = data.token;
+    return data.token;
+  }
+
   async connect(): Promise<void> {
+    this.token = await this._fetchToken();
     return new Promise((resolve, reject) => {
       this.ws = new WebSocket(this.config.serverUrl);
       
       this.ws.on('open', () => {
         this.connected = true;
         this.reconnectAttempts = 0;
-        this._send({ type: 'auth', token: this.config.token || '' });
+        this._send({ type: 'auth', token: this.token || '' });
       });
       
       this.ws.on('message', (data: Buffer) => this._handleMessage(data.toString()));

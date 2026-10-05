@@ -51,11 +51,17 @@ export class LiaEngine {
     };
     this.store.addMessage(msg);
 
-    // Store user message as memory
-    this.memory.remember(userMessage, {
-      tags: ['conversation', 'user'],
-      visibility: 'public'
-    });
+    // Store user message as memory (best-effort: chat must not fail when the
+    // encrypted memory vault is locked — e.g. local-Ollama mode with no
+    // passphrase set. Unlock via `lia unlock <passphrase>` to persist memory.)
+    try {
+      this.memory.remember(userMessage, {
+        tags: ['conversation', 'user'],
+        visibility: 'public'
+      });
+    } catch {
+      /* memory vault locked — skip persistence, keep chatting */
+    }
 
     const response = await this.generateResponse(userMessage);
     const reply: ChatMessage = {
@@ -65,11 +71,15 @@ export class LiaEngine {
     };
     this.store.addMessage(reply);
 
-    // Store Lia's response as memory
-    this.memory.remember(response, {
-      tags: ['conversation', 'lia'],
-      visibility: 'public'
-    });
+    // Store Lia's response as memory (best-effort, see above)
+    try {
+      this.memory.remember(response, {
+        tags: ['conversation', 'lia'],
+        visibility: 'public'
+      });
+    } catch {
+      /* memory vault locked — skip persistence, keep chatting */
+    }
 
     return response;
   }

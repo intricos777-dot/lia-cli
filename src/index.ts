@@ -6,6 +6,9 @@ import { LiaEngine } from "./lia.js";
 import { createMemoryBridge } from "./memory-bridge.js";
 import { LiaSupervisor } from "./supervisor/supervisor.js";
 import { createLiaCoordinationClient, LiaCoordinationClient } from "./coordination-client.js";
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
 
 const supervisor = new LiaSupervisor();
 let coordinationClient: LiaCoordinationClient | null = null;
@@ -443,12 +446,17 @@ async function prompt(msg: string): Promise<string> {
 
 async function handleCoordConnect(args: string[]): Promise<void> {
   const serverUrl = args[1] || 'ws://localhost:4126/ws';
-  const secret = args[2] || process.env.LIA_COORD_SECRET;
-  const agentId = `lia-${process.pid}-${Date.now().toString(36)}`;
-  
+  const envFile = join(homedir(), '.config', 'coordination-server', 'agents', 'lia.env');
+  let secret = args[2] || process.env.LIA_COORD_SECRET;
+  if (!secret && existsSync(envFile)) {
+    const m = readFileSync(envFile, 'utf-8').match(/^COORD_AGENT_SECRET=(.*)$/m);
+    if (m) secret = m[1].trim();
+  }
+  const agentId = process.env.LIA_COORD_AGENT_ID || 'lia';
+
   if (!secret) {
     console.log("Usage: lia coord-connect <serverUrl> [secret]");
-    console.log("  Or set LIA_COORD_SECRET environment variable");
+    console.log("  Or set LIA_COORD_SECRET, or enrol 'lia' (see coordination-server/enrol-agents.sh)");
     process.exit(1);
   }
   
@@ -456,11 +464,14 @@ async function handleCoordConnect(args: string[]): Promise<void> {
     coordinationClient = createLiaCoordinationClient({
       serverUrl,
       agentId,
+      name: 'Lia',
+      type: 'assistant',
+      version: '1.0.0',
       secret,
       capabilities: ['memory', 'chat', 'tasks', 'supervisor']
     });
     
-    console.log(`[coord] Connecting to ${serverUrl}...`);
+    console.log(`[coord] Connecting to ${serverUrl} as ${agentId}...`);
     await coordinationClient.connect();
     console.log(`[coord] Connected as ${agentId}`);
   } catch (e: any) {

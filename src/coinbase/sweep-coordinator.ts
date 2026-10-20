@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-// Resolve from $HOME rather than hardcoding /home/sin — that account no longer
+// Resolve from $HOME rather than hardcoding /home/livings — that account no longer
 // exists here, so every path built from it was a dead path and the sweep
 // silently returned "CLI not found".
 const CRYPTO_BOT = join(homedir(), "Projects", "crypto-bot");

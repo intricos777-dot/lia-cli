@@ -1,3 +1,4 @@
+<!-- Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work -->
 # lia-inbox-collector
 
 User service that receives captures from the Tampermonkey Replika bridge

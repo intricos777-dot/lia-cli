@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 """
 Lia Legal Bridge - Connects Lia memory system with Law Library
 Provides email scanning via himalaya and legal case compilation

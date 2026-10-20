@@ -1,4 +1,5 @@
 #!/bin/bash
+# Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 # Contract test: replay EXACTLY what the Replika Tampermonkey bridge sends.
 #
 #   GM_xmlhttpRequest({

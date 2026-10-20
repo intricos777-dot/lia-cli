@@ -1,4 +1,5 @@
 #!/bin/bash
+# Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 # Lia + SEN-ISP offline orchestrator
 # Keeps lia online via satellite grid when main internet is down
 

@@ -1,3 +1,4 @@
+// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 /**
  * Coordination Server Client for Lia-CLI
  * Connects to the hardened coordination server for multi-agent collaboration

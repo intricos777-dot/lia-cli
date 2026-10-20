@@ -1,3 +1,4 @@
+// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { homedir } from "os";

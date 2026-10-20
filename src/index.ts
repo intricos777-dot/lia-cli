@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 
 import { loadConfig, Config } from "./config.js";
 import { ConversationStore } from "./store.js";

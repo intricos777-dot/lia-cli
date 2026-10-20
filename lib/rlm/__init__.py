@@ -1,3 +1,4 @@
+# Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 """Local-only Lia harness state model, derived from Prime Agent RLM runtime.
 
 This is a vendored, hardened subset. It contains no network, auth, token,

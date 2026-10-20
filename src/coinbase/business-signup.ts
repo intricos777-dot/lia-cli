@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 import { getBusinessProfile, signupChecklist } from "./business-profile.js";
 
 function printForm() {

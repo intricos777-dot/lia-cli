@@ -1,3 +1,4 @@
+# Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 """Local-only persistent harness-state helpers.
 
 Vendored from PrimeIntellect-ai/prime-agent, MIT License, with all network,

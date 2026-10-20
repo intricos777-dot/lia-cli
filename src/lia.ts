@@ -1,3 +1,4 @@
+// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
 import { Config } from "./config.js";
 import { ChatMessage, ConversationStore } from "./store.js";
 import { createMemoryBridge, LiaMemoryBridge, MemoryEntry } from "./memory-bridge.js";

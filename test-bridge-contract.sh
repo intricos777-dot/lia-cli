@@ -91,7 +91,7 @@ curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
 echo "=== 9. the OLD committed token must now be rejected ==="
 curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47324/ideas \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer 20fd1c6bed5aca79e8d111ecec43630fbb3abd0d7c6c3662" \
+  -H "Authorization: Bearer 000000000000000000000000000000000000000000000000" \
   -d '{"lines":["should be rejected"]}'
 
 echo "=== 10. nothing leaked into the log ==="

@@ -40,7 +40,7 @@ curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47314/i
   -H 'Content-Type: application/json' -d '{"idea":"x"}'
 echo "=== 3. POST /ideas with WRONG token (must be 401) ==="
 curl -s -o /dev/null -w 'status=%{http_code}\n' -X POST http://127.0.0.1:47314/ideas \
-  -H "Authorization: Bearer wrongtoken" -H 'Content-Type: application/json' -d '{"idea":"x"}'
+  -H "Authorization: Bearer PLACEHOLDER_WRONG" -H 'Content-Type: application/json' -d '{"idea":"x"}'
 echo "=== 4. POST /ideas with correct token (must be 202) ==="
 curl -s -w '\nstatus=%{http_code}\n' -X POST http://127.0.0.1:47314/ideas \
   -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' \

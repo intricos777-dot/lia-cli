@@ -1,5 +1,8 @@
 #!/bin/bash
 # Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
+# Copyright (c) 2026 Living Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
+# Licensed under Living Sin Proprietary License (LSPL-1.0)
+# See LICENSE file for details.
 # Test harness for the lia-inbox collector. Runs the real server, exercises the
 # exact contract the Tampermonkey userscript uses, and cleans up after itself.
 set -uo pipefail

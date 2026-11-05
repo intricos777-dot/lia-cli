@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode) - collaborative work
+// Watermark: Living_Sin (intricos777-dot) + AI agents (Hermes, Lia, opencode, Glyph Cluster) - collaborative work
 
 import { loadConfig, Config } from "./config.js";
 import { ConversationStore } from "./store.js";
@@ -7,12 +7,29 @@ import { LiaEngine } from "./lia.js";
 import { createMemoryBridge } from "./memory-bridge.js";
 import { LiaSupervisor } from "./supervisor/supervisor.js";
 import { createLiaCoordinationClient, LiaCoordinationClient } from "./coordination-client.js";
+import { createOfflineNodeNetwork, OfflineNodeNetwork } from "./offline-node-network.js";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
 const supervisor = new LiaSupervisor();
 let coordinationClient: LiaCoordinationClient | null = null;
+let offlineNetwork: OfflineNodeNetwork | null = null;
+
+function getOfflineNetwork(): OfflineNodeNetwork {
+  if (!offlineNetwork) {
+    const peers = (process.env.LIA_NODE_PEERS || "").split(",").map(s => s.trim()).filter(Boolean);
+    offlineNetwork = createOfflineNodeNetwork({
+      nodeName: process.env.LIA_NODE_NAME || "lia-node",
+      role: (process.env.LIA_NODE_ROLE as any) || "orchestrator",
+      host: process.env.LIA_NODE_HOST || "127.0.0.1",
+      port: parseInt(process.env.LIA_NODE_PORT || "4137", 10),
+      peers,
+      capabilities: ["lia", "tasks", "offline-sync", "orchestration"],
+    });
+  }
+  return offlineNetwork;
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -78,6 +95,69 @@ async function main() {
     supervisor.tracker_inst.start(task.id, "hermes-subagent");
     console.log(`Delegated ${task.id} in ${project}: ${title}`);
     console.log(supervisor.tracker_inst.summary());
+    return;
+  }
+
+  // Offline node network commands
+  if (cmd === "node-start") {
+    const net = getOfflineNetwork();
+    await net.start();
+    console.log(net.summary());
+    return;
+  }
+  if (cmd === "node-status") {
+    console.log(getOfflineNetwork().summary());
+    return;
+  }
+  if (cmd === "node-nodes") {
+    const nodes = getOfflineNetwork().listNodes();
+    console.log(`Nodes (${nodes.length}):`);
+    for (const n of nodes) console.log(`  ${n.id} ${n.name} role=${n.role} status=${n.status} caps=${n.capabilities.join(",")}`);
+    return;
+  }
+  if (cmd === "node-task" || cmd === "node-add-task") {
+    const project = args[1] || "default";
+    const title = args.slice(2).join(" ") || "untitled";
+    const t = getOfflineNetwork().addTask({ project, title, description: title });
+    console.log(`Queued ${t.id} [${t.project}] ${t.title}`);
+    return;
+  }
+  if (cmd === "node-tasks") {
+    const status = args[1] as any;
+    const tasks = getOfflineNetwork().listTasks(status);
+    console.log(`Tasks (${tasks.length}):`);
+    for (const t of tasks) console.log(`  ${t.status.padEnd(9)} ${t.id} [${t.project}] ${t.title} -> ${t.assignedTo || "-"}`);
+    return;
+  }
+  if (cmd === "node-claim") {
+    const id = args[1];
+    if (!id) { console.log("Usage: lia node-claim <taskId>"); process.exit(1); }
+    const t = getOfflineNetwork().claimTask(id);
+    console.log(t ? `Claimed ${t.id}` : `Cannot claim ${id}`);
+    return;
+  }
+  if (cmd === "node-complete") {
+    const id = args[1];
+    const result = args.slice(2).join(" ") || "done";
+    if (!id) { console.log("Usage: lia node-complete <taskId> [result]"); process.exit(1); }
+    console.log(getOfflineNetwork().completeTask(id, result) ? `Completed ${id}` : `Not found: ${id}`);
+    return;
+  }
+  if (cmd === "node-fail") {
+    const id = args[1];
+    const err = args.slice(2).join(" ") || "failed";
+    if (!id) { console.log("Usage: lia node-fail <taskId> [error]"); process.exit(1); }
+    console.log(getOfflineNetwork().failTask(id, err) ? `Failed ${id}` : `Not found: ${id}`);
+    return;
+  }
+  if (cmd === "orchestrate") {
+    // Dispatch a task to both local supervisor and offline network
+    const project = args[1] || "default";
+    const title = args.slice(2).join(" ") || "untitled";
+    const local = supervisor.delegate(project, title, "");
+    const net = getOfflineNetwork().addTask({ project, title, description: title, priority: 1 });
+    console.log(`Orchestrated: local=${local.id} network=${net.id} [${project}] ${title}`);
+    console.log(getOfflineNetwork().summary());
     return;
   }
 
